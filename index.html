@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MTT Fusion - Live Tracker & Carnet</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        darkBg: '#070a13',
+                        darkCard: '#0f1626',
+                        darkBorder: '#1e293b',
+                        accent: '#10b981',
+                        accentHover: '#059669',
+                        warning: '#f59e0b',
+                        danger: '#ef4444',
+                        info: '#3b82f6',
+                        purpleCustom: '#8b5cf6'
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #070a13; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #10b981; }
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        .retro-font { font-family: 'Press Start 2P', monospace; }
+        .badge-16bit { image-rendering: pixelated; font-family: monospace; text-transform: uppercase; letter-spacing: 0.05em; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+
+        /* SCPOPE CSS: APP 1 (Live Tracker) */
+        .live-tracker-scope {
+            --bg-dark: #0f141a;
+            --panel-bg: #1a222c;
+            --primary: #10b981; /* Synchronisé avec Tailwind accent */
+            --accent: #e74c3c;
+            --info: #3b82f6;
+            --text-main: #ecf0f1;
+            --text-muted: #95a5a6;
+            --border: #1e293b;
+            --table-green: #1e4d3a;
+            --table-border: #1e293b;
+            display: flex; flex-direction: row; height: 100%; width: 100%;
+        }
+
+        .live-tracker-scope .left-panel { flex: 1; display: flex; flex-direction: column; border-right: 1px solid var(--border); background: linear-gradient(135deg, #131a22 0%, #0a0d11 100%); position: relative; }
+        .live-tracker-scope .table-controls { padding: 15px; display: flex; justify-content: center; z-index: 10; }
+        .live-tracker-scope .controls { display: flex; align-items: center; gap: 15px; background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 20px; border: 1px solid var(--border); }
+        .live-tracker-scope .controls button { background: transparent; color: var(--primary); border: none; font-size: 1.5rem; cursor: pointer; width: 30px; height: 30px; border-radius: 50%; transition: all 0.2s; }
+        .live-tracker-scope .controls button:hover { background: rgba(16, 185, 129, 0.2); }
+        .live-tracker-scope .controls span { font-weight: bold; font-size: 1rem; min-width: 80px; text-align: center; color: white;}
+
+        .live-tracker-scope .table-area { flex: 1; position: relative; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .live-tracker-scope .poker-table { width: 65%; height: 55%; max-width: 550px; max-height: 280px; background: radial-gradient(ellipse at center, #23664d 0%, var(--table-green) 100%); border-radius: 150px; border: 8px solid var(--table-border); box-shadow: 0 0 30px rgba(0,0,0,0.5), inset 0 0 20px rgba(0,0,0,0.3); position: relative; }
+
+        .live-tracker-scope .seat { position: absolute; width: 75px; height: 75px; background-color: var(--panel-bg); border: 2px solid var(--border); border-radius: 50%; display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 10px rgba(0,0,0,0.4); transform: translate(-50%, -50%); z-index: 5; }
+        .live-tracker-scope .seat:hover { transform: translate(-50%, -50%) scale(1.1); border-color: var(--primary); z-index: 6; }
+        .live-tracker-scope .seat.active { border-color: var(--primary); box-shadow: 0 0 15px var(--primary); transform: translate(-50%, -50%) scale(1.15); z-index: 7; background-color: #1e2836; }
+        .live-tracker-scope .seat-number { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; font-weight: bold; }
+        .live-tracker-scope .seat-name { font-size: 0.8rem; font-weight: bold; text-align: center; width: 95%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: white;}
+
+        .live-tracker-scope .right-panel { width: 450px; background-color: var(--panel-bg); display: flex; flex-direction: column; overflow-y: auto; border-left: 1px solid var(--border); }
+        .live-tracker-scope .inspector-header { padding: 15px 20px; background-color: #161c24; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; color: white;}
+        .live-tracker-scope .pseudo-input-group { padding: 15px 20px 0 20px; }
+        .live-tracker-scope .pseudo-input-group input { width: 100%; padding: 10px; background: rgba(0,0,0,0.3); border: 1px solid var(--border); color: white; border-radius: 5px; font-size: 1rem; text-align: center; font-weight: bold; }
+        .live-tracker-scope .pseudo-input-group input:focus { outline: none; border-color: var(--primary); }
+
+        .live-tracker-scope .profile-selector { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; padding: 15px 20px; border-bottom: 1px solid var(--border); }
+        .live-tracker-scope .lt-btn-profile { background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text-main); padding: 8px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; display: flex; align-items: center; transition: all 0.2s; text-align: left; }
+        .live-tracker-scope .lt-btn-profile:hover { background: rgba(255,255,255,0.1); }
+        .live-tracker-scope .lt-btn-profile.selected { border-width: 2px; font-weight: bold; }
+        .live-tracker-scope .badge { width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; flex-shrink: 0; }
+
+        .live-tracker-scope .seat-data { padding: 15px 20px; }
+        .live-tracker-scope .note-section { margin-bottom: 15px; }
+        .live-tracker-scope .note-section label { display: block; margin-bottom: 5px; font-weight: bold; color: var(--primary); font-size: 0.85rem; }
+        .live-tracker-scope .note-section textarea { width: 100%; height: 70px; background: rgba(0,0,0,0.2); border: 1px solid var(--border); color: var(--text-main); padding: 10px; border-radius: 6px; resize: vertical; font-size: 0.9rem; }
+        .live-tracker-scope .note-section textarea:focus { outline: none; border-color: var(--primary); }
+
+        .live-tracker-scope .lt-card { background: rgba(0,0,0,0.2); border-radius: 8px; padding: 15px; border: 1px solid var(--border); margin-bottom: 15px; }
+        .live-tracker-scope .lt-card-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); margin-bottom: 10px; padding-bottom: 5px; color: white;}
+        .live-tracker-scope .stat-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.85rem; color: white;}
+        .live-tracker-scope .explo-text { font-size: 0.85rem; line-height: 1.5; color: #bdc3c7; }
+        .live-tracker-scope .tells-box { background: rgba(231, 76, 60, 0.1); border-left: 3px solid var(--accent); padding: 10px; font-size: 0.85rem; line-height: 1.4; margin-top: 10px; color: white;}
+        .live-tracker-scope .empty-state { padding: 40px 20px; text-align: center; color: var(--text-muted); }
+
+        .lt-modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 100; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .lt-modal { background: #1a222c; border: 1px solid #10b981; border-radius: 10px; padding: 25px; width: 90%; max-width: 550px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .lt-modal h2 { color: #10b981; margin-bottom: 20px; border-bottom: 1px solid #1e293b; padding-bottom: 10px; font-size: 1.3rem; font-weight: bold;}
+        .lt-form-group { margin-bottom: 15px; }
+        .lt-form-group label { display: block; margin-bottom: 5px; font-size: 0.85rem; color: #bdc3c7; font-weight: bold; }
+        .lt-form-group input, .lt-form-group textarea { width: 100%; padding: 8px; background: rgba(0,0,0,0.3); border: 1px solid #1e293b; color: white; border-radius: 5px; font-size: 0.9rem; }
+        .lt-form-group input:focus, .lt-form-group textarea:focus { outline: none; border-color: #10b981; }
+        .lt-form-row { display: flex; gap: 15px; }
+        .lt-form-row .lt-form-group { flex: 1; }
+        .lt-modal-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 25px; }
+
+        @media (max-width: 768px) {
+            .live-tracker-scope { flex-direction: column; overflow-y: auto; overflow-x: hidden; }
+            .live-tracker-scope .left-panel { flex: none; height: 45vh; min-height: 320px; border-right: none; border-bottom: 1px solid var(--border); }
+            .live-tracker-scope .right-panel { width: 100%; flex: none; border-left: none; overflow: visible; }
+            .live-tracker-scope .poker-table { width: 80%; height: 55%; border-width: 5px; }
+            .live-tracker-scope .seat { width: 60px; height: 60px; }
+            .live-tracker-scope .seat-number { font-size: 0.65rem; }
+            .live-tracker-scope .seat-name { font-size: 0.7rem; }
+            .live-tracker-scope .profile-selector { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body class="bg-darkBg text-slate-100 h-screen flex flex-col font-sans antialiased overflow-hidden">
+
+    <!-- HEADER -->
+    <header class="bg-darkCard border-b border-darkBorder flex justify-between items-center px-4 py-3 sticky top-0 z-50 shadow-lg">
+        <div class="flex items-center gap-4">
+            <div class="text-white font-extrabold tracking-tight text-lg flex items-center gap-2">
+                <div class="bg-gradient-to-tr from-accent to-emerald-400 p-1.5 rounded-lg shadow-lg shadow-accent/20">
+                    <i class="fa-solid fa-server text-white text-sm"></i>
+                </div>
+                MTT Fusion
+            </div>
+            
+            <!-- TABS SWITCHER -->
+            <div class="flex bg-slate-900 rounded-lg p-1 border border-darkBorder hidden sm:flex">
+                <button id="btn-tab-live" onclick="switchTab('tab-live')" class="tab-btn px-4 py-1.5 rounded-md text-xs font-bold border-b-2 border-accent text-accent transition">
+                    <i class="fa-solid fa-table mr-1"></i> Table Live
+                </button>
+                <button id="btn-tab-carnet" onclick="switchTab('tab-carnet')" class="tab-btn px-4 py-1.5 rounded-md text-xs font-bold border-b-2 border-transparent text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-address-book mr-1"></i> Carnet (HM)
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile tabs -->
+        <div class="flex sm:hidden bg-slate-900 rounded-lg p-1 border border-darkBorder">
+            <button id="btn-tab-live-mob" onclick="switchTab('tab-live')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-bold text-accent transition"><i class="fa-solid fa-table"></i></button>
+            <button id="btn-tab-carnet-mob" onclick="switchTab('tab-carnet')" class="tab-btn px-3 py-1.5 rounded-md text-xs font-bold text-slate-400 transition"><i class="fa-solid fa-address-book"></i></button>
+        </div>
+        
+        <!-- DYNAMIC ACTIONS -->
+        <div id="nav-actions-live" class="nav-action-group flex items-center gap-2">
+            <button class="px-3 py-1.5 bg-danger/10 hover:bg-danger/20 text-danger border border-danger/30 rounded-lg text-xs font-bold transition hidden sm:block" onclick="resetTable()">Nouvelle Table</button>
+            <button class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-darkBorder rounded-lg text-xs font-bold transition" onclick="document.getElementById('json-upload-live').click()" title="Importer Session"><i class="fa-solid fa-upload"></i></button>
+            <button class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-darkBorder rounded-lg text-xs font-bold transition" onclick="exportJSONLive()" title="Sauvegarder Session"><i class="fa-solid fa-download"></i></button>
+            <input type="file" id="json-upload-live" accept=".json" class="hidden" onchange="importJSONLive(event)">
+        </div>
+
+        <div id="nav-actions-carnet" class="nav-action-group flex items-center gap-2 hidden">
+            <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="importDatabaseJSON(event)">
+            <button onclick="document.getElementById('importJsonInput').click()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition border border-darkBorder text-xs font-bold" title="Importer DB"><i class="fa-solid fa-file-import text-info"></i></button>
+            <button onclick="exportDatabaseJSON()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition border border-darkBorder text-xs font-bold" title="Sauvegarder DB"><i class="fa-solid fa-file-export text-warning"></i></button>
+            <button onclick="openAddModal()" class="ml-2 px-4 py-1.5 bg-accent hover:bg-accentHover text-white rounded-lg font-bold text-xs transition flex items-center gap-2 shadow-lg shadow-accent/20">
+                <i class="fa-solid fa-plus"></i> <span class="hidden sm:inline">Nouveau Profil</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="flex-1 overflow-hidden relative">
+
+        <!-- ========================================== -->
+        <!-- TAB 1 : LIVE TRACKER (APP 1)               -->
+        <!-- ========================================== -->
+        <div id="tab-live" class="absolute inset-0 tab-content bg-darkBg">
+            <div class="live-tracker-scope">
+                <!-- Gauche : Table -->
+                <div class="left-panel">
+                    <div class="table-controls">
+                        <div class="controls">
+                            <button onclick="changeTableSize(-1)">-</button>
+                            <span id="table-size-display">8 Joueurs</span>
+                            <button onclick="changeTableSize(1)">+</button>
+                        </div>
+                    </div>
+                    <div class="table-area" id="table-area">
+                        <div class="poker-table"></div>
+                    </div>
+                </div>
+
+                <!-- Droite : Inspecteur -->
+                <div class="right-panel" id="inspector-panel">
+                    <div id="inspector-content">
+                        <div class="empty-state">
+                            <h2>Aucun siège sélectionné</h2>
+                            <p>Cliquez sur un siège pour analyser l'adversaire.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 2 : CARNET HM (APP 2)                  -->
+        <!-- ========================================== -->
+        <div id="tab-carnet" class="absolute inset-0 tab-content hidden bg-darkBg">
+            <div class="flex flex-col md:flex-row h-full">
+                <!-- Left Sidebar -->
+                <aside id="sidebar" class="w-full md:w-80 bg-darkCard/50 border-r border-darkBorder flex flex-col overflow-y-auto shrink-0 transition-all duration-300 h-full">
+                    <div class="p-4 border-b border-darkBorder bg-darkBg/95 sticky top-0 z-10">
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                            </span>
+                            <input type="text" id="searchInput" oninput="handleSearch()" class="w-full pl-9 pr-4 py-2 bg-slate-900 border border-darkBorder rounded-lg text-sm text-white focus:ring-1 focus:ring-accent outline-none" placeholder="Rechercher un joueur...">
+                        </div>
+                    </div>
+                    <div class="flex-1 divide-y divide-darkBorder/40 overflow-y-auto" id="playerList"></div>
+                </aside>
+
+                <!-- Right Content Dashboard -->
+                <section class="flex-1 overflow-y-auto bg-darkBg relative transition-all duration-300 hidden md:block h-full" id="mainDashboard">
+                    
+                    <div id="emptyState" class="absolute inset-0 flex flex-col justify-center items-center p-8 text-center z-10">
+                        <div class="w-20 h-20 rounded-full bg-slate-900 border border-darkBorder flex items-center justify-center mb-6 shadow-2xl">
+                            <i class="fa-solid fa-address-book text-slate-500 text-3xl"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2">Base de données Hendon Mob</h3>
+                        <p class="text-slate-400 text-sm max-w-sm mb-6">Importez, parsez et analysez vos adversaires pour les lier ensuite à vos tables Live.</p>
+                        <button onclick="openAddModal()" class="px-5 py-2.5 bg-accent text-white rounded-lg text-sm font-bold shadow-lg shadow-accent/20 transition hover:bg-accentHover">
+                            Nouveau Profil
+                        </button>
+                    </div>
+
+                    <!-- Profile View -->
+                    <div id="playerDashboard" class="p-4 md:p-8 max-w-5xl mx-auto hidden pb-24">
+                        
+                        <button onclick="backToList()" class="md:hidden mb-4 px-3 py-1.5 bg-slate-800 text-slate-300 rounded-lg text-xs font-bold border border-darkBorder flex items-center gap-2">
+                            <i class="fa-solid fa-arrow-left"></i> Retour à la liste
+                        </button>
+
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 border-b border-darkBorder pb-4">
+                            <div>
+                                <h2 id="viewName" class="text-3xl md:text-4xl font-black text-white flex items-center gap-3">Nom Joueur</h2>
+                                <div id="viewTags" class="flex flex-wrap gap-2 mt-3"></div>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="editCurrentPlayer()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-darkBorder rounded-lg text-xs font-semibold text-slate-200 transition">
+                                    <i class="fa-solid fa-pen text-accent"></i> Éditer
+                                </button>
+                                <button onclick="deleteCurrentPlayer()" class="px-3 py-2 bg-danger/10 hover:bg-danger text-danger hover:text-white rounded-lg text-xs font-semibold transition border border-danger/30">
+                                    <i class="fa-solid fa-trash-can"></i> Supprimer
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 3 main stats -->
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+                            <div class="bg-darkCard border border-darkBorder p-5 rounded-2xl flex flex-col justify-between shadow-xl">
+                                <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Compétence Évaluée</h4>
+                                <div class="flex flex-col items-center justify-center my-4">
+                                    <div class="flex items-baseline">
+                                        <span id="viewCompetency" class="text-6xl font-black text-white">0</span><span class="text-xl text-slate-500 font-bold">/100</span>
+                                    </div>
+                                    <span id="viewRetroRank" class="retro-font text-[10px] text-accent mt-3">NOVICE</span>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-darkCard border border-darkBorder p-5 rounded-2xl flex flex-col justify-between shadow-xl">
+                                <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Gains Hendon Mob</h4>
+                                <div class="text-3xl font-black text-white my-2" id="viewWinnings">$0</div>
+                                <div class="text-[10px] text-slate-400 border-t border-darkBorder pt-2 mt-2 flex justify-between">
+                                    <span>Meilleur Cash:</span> <span class="font-bold text-slate-200" id="viewBestCash">$0</span>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-darkCard border border-darkBorder p-5 rounded-2xl flex flex-col justify-between shadow-xl relative overflow-hidden">
+                                <div class="flex justify-between items-center mb-2 z-10">
+                                    <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Volume & Régularité</h4>
+                                    <span class="text-[9px] font-bold text-accent bg-accent/10 px-2 py-0.5 rounded" id="viewAbi">ABI: €0</span>
+                                </div>
+                                <div class="text-xl font-black text-white my-1 z-10" id="viewVolume">0 <span class="text-xs font-normal text-slate-500">cashes</span></div>
+                                
+                                <!-- Timeline Graph -->
+                                <div id="timelineGraph" class="mt-2 h-16 w-full flex items-end gap-1 z-10 border-b border-darkBorder overflow-x-auto hide-scrollbar pb-1 scroll-smooth"></div>
+                            </div>
+                        </div>
+
+                        <!-- Pre-analyse automatique -->
+                        <div class="bg-slate-900/50 border border-darkBorder p-4 rounded-xl mb-6 shadow-sm">
+                            <h3 class="text-xs font-bold text-white uppercase mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-robot text-purpleCustom"></i> Pré-Analyse Hendon Mob
+                            </h3>
+                            <div id="autoAnalysisTags" class="flex flex-wrap gap-2">
+                                <span class="text-xs text-slate-500 italic">Analyse en cours...</span>
+                            </div>
+                        </div>
+
+                        <!-- HUD Rapide -->
+                        <div class="bg-darkCard border border-darkBorder p-4 rounded-xl mb-6 shadow-xl">
+                            <h3 class="text-xs font-bold text-white uppercase mb-3 flex items-center gap-2">
+                                <i class="fa-solid fa-tag text-info"></i> HUD : Profilage Rapide à table
+                            </h3>
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-2" id="hudButtons">
+                                <button onclick="toggleHudTag('NIT')" class="hud-btn p-2 rounded border border-darkBorder bg-slate-900 text-slate-400 text-xs font-bold transition hover:bg-slate-800">NIT</button>
+                                <button onclick="toggleHudTag('LAG')" class="hud-btn p-2 rounded border border-darkBorder bg-slate-900 text-slate-400 text-xs font-bold transition hover:bg-slate-800">LAG / AGRO</button>
+                                <button onclick="toggleHudTag('STATION')" class="hud-btn p-2 rounded border border-darkBorder bg-slate-900 text-slate-400 text-xs font-bold transition hover:bg-slate-800">STATION</button>
+                                <button onclick="toggleHudTag('MANIAC')" class="hud-btn p-2 rounded border border-darkBorder bg-slate-900 text-slate-400 text-xs font-bold transition hover:bg-slate-800">MANIAC</button>
+                            </div>
+                        </div>
+
+                        <!-- ROI Estimator -->
+                        <div class="bg-slate-900 border border-darkBorder p-6 rounded-2xl mb-6 shadow-xl relative overflow-hidden">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-sm font-bold text-white uppercase"><i class="fa-solid fa-calculator text-accent mr-2"></i> Estimation Financière</h3>
+                                <div class="bg-slate-800 px-3 py-1 rounded border border-darkBorder text-xs font-bold text-accent" id="viewRoiEst">0% ROI</div>
+                            </div>
+                            <div class="mb-4">
+                                <div class="flex justify-between text-xs text-slate-400 mb-2">
+                                    <span id="itmPercentageVal" class="text-white font-bold">15%</span>
+                                    <span>Hypothèse d'ITM</span>
+                                </div>
+                                <input type="range" id="itmSlider" min="10" max="25" step="1" value="15" oninput="updateFinancialCalculations()" class="w-full accent-accent bg-slate-800 h-1.5 rounded-lg appearance-none cursor-pointer">
+                            </div>
+                            <div class="grid grid-cols-3 gap-4 text-center">
+                                <div class="bg-darkBg p-3 rounded-xl border border-darkBorder"><div class="text-[9px] text-slate-500 uppercase">Tournois Joués</div><div class="font-bold mt-1 text-white" id="estVolume">0</div></div>
+                                <div class="bg-darkBg p-3 rounded-xl border border-darkBorder"><div class="text-[9px] text-slate-500 uppercase">Investissement</div><div class="font-bold mt-1 text-danger" id="estExpenses">$0</div></div>
+                                <div class="bg-darkBg p-3 rounded-xl border border-darkBorder"><div class="text-[9px] text-slate-500 uppercase">Profit Net</div><div class="font-bold mt-1" id="estNetProfits">$0</div></div>
+                            </div>
+                        </div>
+
+                        <!-- Tournament History Table -->
+                        <div class="bg-darkCard border border-darkBorder rounded-2xl shadow-xl overflow-hidden mb-6">
+                            <div class="px-4 md:px-5 py-4 border-b border-darkBorder flex justify-between items-center bg-slate-900/50">
+                                <h3 id="tableTitle" class="text-xs md:text-sm font-bold text-white uppercase"><i class="fa-solid fa-list-ol text-info mr-2"></i> Historique Complet</h3>
+                                <span class="text-[8px] md:text-[10px] text-slate-500 badge-16bit">Extrait du texte</span>
+                            </div>
+                            <div class="overflow-x-auto overflow-y-auto max-h-[400px]">
+                                <table class="w-full text-left text-xs whitespace-nowrap">
+                                    <thead class="bg-slate-900 text-slate-400 sticky top-0 shadow-sm z-10">
+                                        <tr>
+                                            <th class="px-4 py-2 font-semibold">Date</th>
+                                            <th class="px-4 py-2 font-semibold">Tournoi</th>
+                                            <th class="px-4 py-2 font-semibold">Place</th>
+                                            <th class="px-4 py-2 font-semibold text-right">Prix</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tournamentsTableBody" class="divide-y divide-darkBorder/40">
+                                        <!-- Filled by JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MODALS -->
+    
+    <!-- Modal APP 1: Profile Edition -->
+    <div class="lt-modal-overlay" id="custom-profile-modal">
+        <div class="lt-modal relative">
+            <button onclick="closeProfileModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            <h2 id="modal-title">Éditer le Profil</h2>
+            <div class="lt-form-row">
+                <div class="lt-form-group">
+                    <label>Nom complet</label>
+                    <input type="text" id="cp-nom" placeholder="Ex: Reg exploitant">
+                </div>
+                <div class="lt-form-group">
+                    <label>Tag Court (Table)</label>
+                    <input type="text" id="cp-short" placeholder="RegExplo" maxlength="10">
+                </div>
+            </div>
+            <div class="lt-form-row">
+                <div class="lt-form-group">
+                    <label>Couleur</label>
+                    <input type="color" id="cp-color" value="#e67e22" style="height: 35px; padding: 2px;">
+                </div>
+                <div class="lt-form-group">
+                    <label>Style Global</label>
+                    <input type="text" id="cp-style" placeholder="ex: LAG déséquilibré">
+                </div>
+            </div>
+            <div class="lt-form-row">
+                <div class="lt-form-group">
+                    <label>Range d'Open</label>
+                    <input type="text" id="cp-open">
+                </div>
+                <div class="lt-form-group">
+                    <label>Agression</label>
+                    <input type="text" id="cp-agg">
+                </div>
+            </div>
+            <div class="lt-form-group">
+                <label>Faiblesses principales</label>
+                <textarea id="cp-faiblesses"></textarea>
+            </div>
+            <div class="lt-form-group">
+                <label>Plan d'Exploitation</label>
+                <textarea id="cp-exploitation"></textarea>
+            </div>
+            <div class="lt-form-group">
+                <label>Tells Observés (Généralités)</label>
+                <textarea id="cp-tells"></textarea>
+            </div>
+            
+            <div class="lt-modal-actions flex justify-between">
+                <button id="btn-delete-profile" class="px-4 py-2 bg-danger/10 text-danger rounded border border-danger/30 text-xs font-bold" style="display:none;" onclick="deleteOrResetProfile()">Supprimer</button>
+                <div class="flex gap-2">
+                    <button class="px-4 py-2 bg-slate-800 text-white rounded text-xs font-bold" onclick="closeProfileModal()">Annuler</button>
+                    <button class="px-4 py-2 bg-accent text-white rounded text-xs font-bold shadow-lg shadow-accent/20" onclick="saveProfileDefinition()">Sauvegarder</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal APP 2: Parser HM -->
+    <div id="playerModal" class="fixed inset-0 bg-darkBg/95 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-darkCard border border-darkBorder w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 border-b border-darkBorder flex justify-between items-center bg-slate-900">
+                <h3 class="text-lg font-black text-white flex items-center gap-2">
+                    <i class="fa-solid fa-truck-monster text-accent"></i> Parseur Hendon Mob
+                </h3>
+                <button onclick="closeModalHM()" class="text-slate-400 hover:text-white transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto flex-1 space-y-6">
+                <div class="bg-slate-900/50 p-4 rounded-xl border border-darkBorder">
+                    <label class="block text-xs font-bold text-white uppercase tracking-wider mb-2">1. Copier-Coller</label>
+                    <p class="text-[10px] text-slate-400 mb-3 leading-relaxed">Faites <code>Ctrl+A</code> sur la page du joueur, copiez tout et collez ici. L'analyse se lance automatiquement.</p>
+                    <textarea id="rawPaste" oninput="parseRawText()" class="w-full h-32 p-3 bg-darkBg border border-darkBorder rounded-lg text-[10px] font-mono text-slate-300 focus:ring-1 focus:ring-accent outline-none mb-3" placeholder="Collez le texte brut ici..."></textarea>
+                </div>
+
+                <form id="playerForm" onsubmit="handleFormSubmitHM(event)" class="space-y-4">
+                    <input type="hidden" id="formId">
+                    <div class="relative flex py-2 items-center">
+                        <div class="flex-grow border-t border-darkBorder/40"></div>
+                        <span class="flex-shrink mx-4 text-slate-500 text-[10px] font-bold uppercase tracking-wider">2. Vérification</span>
+                        <div class="flex-grow border-t border-darkBorder/40"></div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Nom du joueur</label>
+                        <input type="text" id="formName" required class="w-full px-3 py-2 bg-slate-900 border border-darkBorder rounded text-sm text-white focus:ring-1 focus:ring-accent outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Volume (Cashes)</label>
+                            <input type="number" id="formVolume" required min="0" class="w-full px-3 py-2 bg-slate-900 border border-darkBorder rounded text-sm text-white outline-none focus:ring-1 focus:ring-accent">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">ABI Estimé (€)</label>
+                            <input type="number" id="formAbi" required min="0" class="w-full px-3 py-2 bg-slate-900 border border-darkBorder rounded text-sm text-white outline-none focus:ring-1 focus:ring-accent">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Total Winnings ($)</label>
+                            <input type="number" id="formWinnings" min="0" class="w-full px-3 py-2 bg-slate-900 border border-darkBorder rounded text-sm text-white outline-none focus:ring-1 focus:ring-accent">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Meilleur Cash ($)</label>
+                            <input type="number" id="formBestCash" min="0" class="w-full px-3 py-2 bg-slate-900 border border-darkBorder rounded text-sm text-white outline-none focus:ring-1 focus:ring-accent">
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-darkBorder flex justify-end gap-2 mt-6">
+                        <button type="button" onclick="closeModalHM()" class="px-5 py-2.5 bg-slate-800 text-slate-300 rounded-lg text-xs font-bold transition">Annuler</button>
+                        <button type="submit" class="px-5 py-2.5 bg-accent text-white rounded-lg text-xs font-bold transition shadow-lg shadow-accent/20 hover:bg-accentHover">Sauvegarder</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        // --- GLOBAL HELPERS & TAB LOGIC ---
+        function escapeHtml(unsafe) {
+            if (!unsafe) return '-';
+            return unsafe.toString()
+                 .replace(/&/g, "&amp;")
+                 .replace(/</g, "&lt;")
+                 .replace(/>/g, "&gt;")
+                 .replace(/"/g, "&quot;")
+                 .replace(/'/g, "&#039;");
+        }
+
+        function switchTab(tabId) {
+            // Hide all contents
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(tabId).classList.remove('hidden');
+            
+            // Reset tab styles (Desktop)
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('border-accent', 'text-accent');
+                if(el.id.includes('mob')) el.classList.add('text-slate-400');
+                else el.classList.add('border-transparent', 'text-slate-400');
+            });
+            
+            // Active Desktop
+            const btn = document.getElementById('btn-' + tabId);
+            if(btn) {
+                btn.classList.remove('border-transparent', 'text-slate-400');
+                btn.classList.add('border-accent', 'text-accent');
+            }
+            // Active Mobile
+            const btnMob = document.getElementById('btn-' + tabId + '-mob');
+            if(btnMob) {
+                btnMob.classList.remove('text-slate-400');
+                btnMob.classList.add('text-accent');
+            }
+
+            // Navbar Actions
+            document.querySelectorAll('.nav-action-group').forEach(el => el.classList.add('hidden'));
+            document.getElementById('nav-actions-' + tabId.replace('tab-', '')).classList.remove('hidden');
+
+            if (tabId === 'tab-live') renderTable();
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `px-4 py-3 rounded border bg-slate-800 border-darkBorder text-slate-200 text-xs font-bold shadow-xl animate-pulse`;
+            toast.innerText = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 2500);
+        }
+
+        // ==========================================
+        // JS APP 2 : CARNET HENDON MOB
+        // ==========================================
+        let players = [];
+        let currentPlayerId = null;
+        let tempTournaments = []; 
+        let activeYearFilter = null;
+
+        function saveToLocalStorageHM() { localStorage.setItem('mtt_profiler_offline', JSON.stringify(players)); }
+
+        // --- Core Analysis & Parser HM ---
+        function cleanPlayerName(str) {
+            const countries = ["United States", "France", "Italy", "Spain", "Germany", "Canada", "England", "Brazil", "Morocco", "Romania", "Belgium", "Switzerland", "Portugal", "Russia", "Sweden", "Netherlands", "Austria", "Ukraine", "Poland", "Ireland"];
+            let cleaned = str.trim();
+            for (const c of countries) {
+                if (cleaned.toLowerCase().startsWith(c.toLowerCase() + " ")) {
+                    cleaned = cleaned.substring(c.length).trim(); break;
+                }
+            }
+            return cleaned;
+        }
+
+        function parseRawText() {
+            const text = document.getElementById('rawPaste').value;
+            if(!text || text.length < 50) return;
+            const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+            
+            let name = "", totalWinnings = 0, bestCash = 0, volume = 0, totalBuyInEur = 0, countBuyIns = 0, parsedTourneys = [];
+
+            try {
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    const upper = line.toUpperCase();
+
+                    if (upper === "TOTAL LIVE EARNINGS" || upper.includes("TOTAL LIVE EARNINGS")) {
+                        if (i > 0 && !name) name = cleanPlayerName(lines[i-1]);
+                        if (i + 1 < lines.length) totalWinnings = parseInt(lines[i+1].replace(/[^0-9]/g, '')) || 0;
+                    }
+                    if (upper === "BEST LIVE CASH" || upper.includes("BEST LIVE CASH")) {
+                        if (i + 1 < lines.length) bestCash = parseInt(lines[i+1].replace(/[^0-9]/g, '')) || 0;
+                    }
+
+                    const dateMatch = line.match(/^(\d{2}-[a-zA-Z]{3}-\d{4})/);
+                    if (dateMatch) {
+                        const date = dateMatch[1];
+                        let eventText = line.substring(11).trim();
+                        const firstSpace = eventText.indexOf(' ');
+                        if(firstSpace > 0) {
+                            const possibleCountry = eventText.substring(0, firstSpace);
+                            if(!possibleCountry.includes('$') && !possibleCountry.includes('€')) {
+                                 eventText = eventText.substring(firstSpace).trim();
+                            }
+                        }
+
+                        const buyinMatch = eventText.match(/(€|\$|£|HK\$|RON|درهم)\s*([0-9,]+)/i);
+                        if (buyinMatch) {
+                            const currency = buyinMatch[1].toLowerCase();
+                            const amount = parseInt(buyinMatch[2].replace(/,/g, '')) || 0;
+                            let rate = 1;
+                            if (currency.includes('$')) rate = 0.92;
+                            if (currency === '£') rate = 1.17;
+                            if (currency === 'hk$') rate = 0.12;
+                            if (currency.includes('ron')) rate = 0.20;
+                            const inEur = Math.round(amount * rate);
+                            if (inEur > 0 && inEur < 500000) { totalBuyInEur += inEur; countBuyIns++; }
+                        }
+
+                        let place = "-", prize = "-";
+                        if (i + 1 < lines.length && !lines[i+1].match(/^\d{2}-[a-zA-Z]{3}-\d{4}/)) {
+                            const placeMatch = lines[i+1].match(/(\d+)(st|nd|rd|th)/);
+                            if (placeMatch) place = placeMatch[0];
+                            const prizeMatch = lines[i+1].match(/(\$|€|£)[^0-9]*?([0-9]{1,3}(?:,[0-9]{3})*)/);
+                            if (prizeMatch) prize = prizeMatch[1] + prizeMatch[2];
+                        }
+                        parsedTourneys.push({ date, event: eventText, place, prize });
+                        volume++;
+                    }
+                }
+
+                const abi = countBuyIns > 0 ? Math.round(totalBuyInEur / countBuyIns) : 250;
+                if(!name && volume > 0) name = "Joueur Inconnu";
+
+                if(volume > 0) {
+                    document.getElementById('formName').value = name;
+                    document.getElementById('formVolume').value = volume;
+                    document.getElementById('formAbi').value = abi;
+                    document.getElementById('formWinnings').value = totalWinnings;
+                    document.getElementById('formBestCash').value = bestCash;
+                    tempTournaments = parsedTourneys.slice(0, 500); 
+                    showToast("🎯 Extraction réussie !");
+                }
+            } catch(e) { console.error("Parse error", e); }
+        }
+
+        function calculateProfileData(player) {
+            const volume = parseInt(player.volume) || 0;
+            const abi = parseInt(player.abi) || 0;
+            const gains = parseInt(player.totalWinnings) || 0;
+            let score = 0;
+            if (volume <= 10) score = Math.min(30, Math.round(volume * 2.5 + (abi / 50)));
+            else {
+                if (abi <= 150) score = 40 + Math.round((abi / 150) * 15);
+                else if (abi <= 800) score = 55 + Math.round(((abi - 150) / 650) * 20);
+                else if (abi <= 5000) score = 75 + Math.round(((abi - 800) / 4200) * 15);
+                else score = 90 + Math.min(10, Math.round((abi - 5000) / 10000));
+            }
+            if(gains > 250000) score = Math.max(score, 78);
+            if(gains > 1000000) score = Math.max(score, 90);
+            if(gains > 5000000) score = Math.max(score, 98);
+            score = Math.min(100, score);
+            let rank = "NOVICE";
+            if(score > 30) rank = "AMATEUR";
+            if(score > 50) rank = "GRINDER";
+            if(score > 70) rank = "REGULAR";
+            if(score > 85) rank = "SHARK";
+            if(score >= 95) rank = "FINAL BOSS";
+            return { score, rank };
+        }
+
+        // --- STREAMING_CHUNK:Securing DOM rendering for History Table... ---
+        function renderTournamentTable(tournaments, yearLabel = null) {
+            try {
+                const tBody = document.getElementById('tournamentsTableBody');
+                const tableTitle = document.getElementById('tableTitle');
+                if (!tBody) return; // Sécurité si DOM non prêt
+                
+                if (tableTitle) {
+                    tableTitle.innerHTML = yearLabel 
+                        ? `<i class="fa-solid fa-filter text-accent mr-2"></i> Historique (${escapeHtml(yearLabel)})` 
+                        : `<i class="fa-solid fa-list-ol text-info mr-2"></i> Historique Complet`;
+                }
+
+                if (tournaments && Array.isArray(tournaments) && tournaments.length > 0) {
+                    let htmlRows = "";
+                    tournaments.forEach(t => {
+                        let placeColor = "text-slate-300";
+                        if(t.place === "1st") placeColor = "text-warning font-bold";
+                        if(["2nd", "3rd"].includes(t.place)) placeColor = "text-slate-100 font-bold";
+                        
+                        // Sécurisation HTML de chaque champ
+                        const safeDate = escapeHtml(t.date);
+                        const safeEvent = escapeHtml(t.event);
+                        const safePlace = escapeHtml(t.place);
+                        const safePrize = escapeHtml(t.prize);
+
+                        // Concaténation ultra-rapide
+                        htmlRows += `
+                            <tr class="hover:bg-slate-800/50 transition border-b border-darkBorder/40 last:border-0">
+                                <td class="px-4 py-2 text-[10px] text-slate-400">${safeDate}</td>
+                                <td class="px-4 py-2 text-[10px] truncate max-w-[150px] md:max-w-[250px]" title="${safeEvent}">${safeEvent}</td>
+                                <td class="px-4 py-2 text-xs ${placeColor}">${safePlace}</td>
+                                <td class="px-4 py-2 text-[10px] text-right font-mono text-accent">${safePrize}</td>
+                            </tr>`;
+                    });
+                    tBody.innerHTML = htmlRows; // Insertion en un seul bloc = pas de plantage !
+                } else {
+                    tBody.innerHTML = `<tr><td colspan="4" class="px-4 py-6 text-center text-xs text-slate-500 italic">Aucun tournoi trouvé.</td></tr>`;
+                }
+            } catch (err) { console.error("Erreur Table", err); }
+        }
+
+        function renderTimeline(tournaments) {
+            const container = document.getElementById('timelineGraph');
+            if (!container) return;
+            // Sécurité : si aucun tournoi n'est enregistré
+            if (!tournaments || !Array.isArray(tournaments) || tournaments.length === 0) {
+                container.innerHTML = '<div class="text-[10px] text-slate-500 italic flex items-center h-full">Données insuffisantes</div>';
+                return;
+            }
+
+            try {
+                let yearCounts = {};
+                tournaments.forEach(t => {
+                    let match = t.date ? t.date.match(/\d{4}/) : null;
+                    if(match) { let y = match[0]; yearCounts[y] = (yearCounts[y] || 0) + 1; }
+                });
+
+                let years = Object.keys(yearCounts).sort();
+                if(years.length === 0) {
+                    container.innerHTML = '<div class="text-[10px] text-slate-500 italic flex items-center h-full">Aucune année trouvée</div>';
+                    return;
+                }
+
+                let maxCount = Math.max(...Object.values(yearCounts));
+                let html = '';
+                years.forEach(y => {
+                    let h = maxCount > 0 ? Math.max(15, (yearCounts[y] / maxCount) * 100) : 15;
+                    let activeClass = (activeYearFilter === y) ? 'bg-accent border-b-2 border-white' : 'bg-accent/40 hover:bg-accent';
+                    html += `<div onclick="toggleYearFilter('${y}')" class="flex-1 shrink-0 ${activeClass} transition-all rounded-t relative group flex justify-center cursor-pointer" style="height: ${h}%; min-width: 16px;">
+                        <div class="absolute bottom-full mb-1 bg-slate-800 text-[9px] px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 whitespace-nowrap z-10 pointer-events-none border border-darkBorder font-bold shadow-xl">${y}: ${yearCounts[y]}</div>
+                    </div>`;
+                });
+                container.innerHTML = html;
+                setTimeout(() => { container.scrollLeft = container.scrollWidth; }, 50);
+            } catch(e) { console.error("Erreur Timeline", e); }
+        }
+
+        function analyzeHistory(player) {
+            let analysisHtml = '';
+            const gains = parseInt(player.totalWinnings) || 0;
+            const best = parseInt(player.bestCash) || 0;
+            
+            if(gains > 0 && best > 0 && (best / gains) > 0.75 && player.volume > 3) {
+                analysisHtml += `<span class="bg-purpleCustom/20 text-purpleCustom border border-purpleCustom/30 px-2 py-1 rounded text-[10px] font-bold">🎯 One Hit Wonder (Best = ${(best/gains*100).toFixed(0)}%)</span>`;
+            }
+
+            if(player.tournaments && Array.isArray(player.tournaments) && player.tournaments.length > 0) {
+                let years = player.tournaments.map(t => {
+                    let m = t.date ? t.date.match(/\d{4}/) : null;
+                    return m ? parseInt(m[0]) : null;
+                }).filter(y => y !== null);
+                
+                if(years.length > 0) {
+                    let maxYear = Math.max(...years);
+                    let minYear = Math.min(...years);
+                    let currentYear = new Date().getFullYear();
+
+                    if(maxYear === currentYear || maxYear === currentYear - 1) {
+                        let recentCount = years.filter(y => y >= currentYear - 1).length;
+                        if(recentCount >= 10) analysisHtml += `<span class="bg-danger/20 text-danger border border-danger/30 px-2 py-1 rounded text-[10px] font-bold">🔥 En Feu (${recentCount} récents)</span>`;
+                    }
+                    if(maxYear - minYear >= 8) {
+                        analysisHtml += `<span class="bg-slate-700 text-slate-300 border border-slate-500 px-2 py-1 rounded text-[10px] font-bold">🛡️ Vétéran (${minYear})</span>`;
+                    }
+                }
+            }
+            if(!analysisHtml) analysisHtml = '<span class="text-xs text-slate-500 italic">Profil standard.</span>';
+            const c = document.getElementById('autoAnalysisTags');
+            if(c) c.innerHTML = analysisHtml;
+        }
+
+        // --- UI Interactions HM ---
+        function renderPlayerList(filter = "") {
+            const list = document.getElementById('playerList');
+            if(!list) return;
+            list.innerHTML = "";
+            const filtered = players.filter(p => p.name.toLowerCase().includes(filter.toLowerCase()));
+            
+            filtered.forEach(p => {
+                const { score, rank } = calculateProfileData(p);
+                const active = p.id === currentPlayerId ? 'bg-slate-800 border-l-2 border-accent' : '';
+                let rankColor = "text-slate-400";
+                if(score > 50) rankColor = "text-info";
+                if(score > 70) rankColor = "text-accent";
+                if(score > 85) rankColor = "text-danger";
+
+                const card = document.createElement('div');
+                card.className = `p-4 cursor-pointer hover:bg-slate-800 transition border-b border-darkBorder/40 flex justify-between items-center ${active}`;
+                card.onclick = () => selectPlayer(p.id);
+                card.innerHTML = `
+                    <div class="truncate">
+                        <h4 class="font-bold text-xs text-white truncate">${escapeHtml(p.name)}</h4>
+                        <p class="text-[10px] text-slate-400">ABI: €${p.abi} • Vol: ${p.volume}</p>
+                    </div>
+                    <div class="flex flex-col items-end">
+                        <span class="text-xs font-black text-white bg-slate-900 px-2 py-0.5 rounded border border-darkBorder mb-1">${score}</span>
+                        <span class="retro-font text-[6px] ${rankColor}">${rank}</span>
+                    </div>`;
+                list.appendChild(card);
+            });
+        }
+
+        function selectPlayer(id) {
+            currentPlayerId = id;
+            const p = players.find(x => x.id === id);
+            if (!p) return;
+            
+            if(window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('hidden');
+                document.getElementById('mainDashboard').classList.remove('hidden');
+            }
+
+            renderPlayerList(document.getElementById('searchInput').value);
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('playerDashboard').classList.remove('hidden');
+
+            document.getElementById('viewName').innerText = p.name;
+            document.getElementById('viewWinnings').innerText = p.totalWinnings ? `$${p.totalWinnings.toLocaleString()}` : "$0";
+            document.getElementById('viewBestCash').innerText = p.bestCash ? `$${p.bestCash.toLocaleString()}` : "$0";
+            document.getElementById('viewVolume').innerHTML = `${p.volume || 0} <span class="text-xs font-normal text-slate-500">cashes</span>`;
+            document.getElementById('viewAbi').innerText = `ABI: €${p.abi || 0}`;
+
+            const { score, rank } = calculateProfileData(p);
+            document.getElementById('viewCompetency').innerText = score;
+            document.getElementById('viewRetroRank').innerText = rank;
+            
+            let rankColor = "text-slate-400";
+            if(score > 50) rankColor = "text-info";
+            if(score > 70) rankColor = "text-accent";
+            if(score > 85) rankColor = "text-danger";
+            document.getElementById('viewRetroRank').className = `retro-font text-[10px] mt-3 ${rankColor}`;
+
+            analyzeHistory(p);
+            updateHudVisuals(p.quickTags || []);
+            
+            activeYearFilter = null; 
+            renderTimeline(p.tournaments || []);
+            renderTournamentTable(p.tournaments || []);
+            updateFinancialCalculations();
+        }
+
+        function toggleYearFilter(year) {
+            if (!currentPlayerId) return;
+            const p = players.find(x => x.id === currentPlayerId);
+            if (!p) return;
+            if (activeYearFilter === year) {
+                activeYearFilter = null;
+                renderTournamentTable(p.tournaments || []);
+            } else {
+                activeYearFilter = year;
+                const filtered = (p.tournaments||[]).filter(t => t.date && t.date.includes(year));
+                renderTournamentTable(filtered, year);
+            }
+            renderTimeline(p.tournaments || []); 
+        }
+
+        function handleSearch() { renderPlayerList(document.getElementById('searchInput').value); }
+        function backToList() { document.getElementById('mainDashboard').classList.add('hidden'); document.getElementById('sidebar').classList.remove('hidden'); }
+        
+        function toggleHudTag(tag) {
+            const p = players.find(x => x.id === currentPlayerId);
+            if(!p) return;
+            if(!p.quickTags) p.quickTags = [];
+            const idx = p.quickTags.indexOf(tag);
+            p.quickTags = []; if(idx === -1) p.quickTags.push(tag);
+            saveToLocalStorageHM(); updateHudVisuals(p.quickTags);
+        }
+        function updateHudVisuals(tags) {
+            document.querySelectorAll('.hud-btn').forEach(b => {
+                b.className = "hud-btn p-2 rounded border border-darkBorder bg-slate-900 text-slate-400 text-xs font-bold transition hover:bg-slate-800";
+                if(tags.includes(b.innerText.split(' ')[0])) b.classList.add('bg-accent/20', 'text-accent', 'border-accent/50');
+            });
+        }
+        function updateFinancialCalculations() {
+            const p = players.find(x => x.id === currentPlayerId);
+            if(!p) return;
+            const slider = document.getElementById('itmSlider');
+            document.getElementById('itmPercentageVal').innerText = slider.value + "%";
+            const itmRate = parseInt(slider.value) / 100;
+            const estT = itmRate > 0 ? Math.round((p.volume||0) / itmRate) : 0;
+            const estExp = estT * (p.abi||0);
+            const estNet = (p.totalWinnings||0) - estExp;
+            document.getElementById('estVolume').innerText = estT;
+            document.getElementById('estExpenses').innerText = `$${estExp.toLocaleString()}`;
+            document.getElementById('estNetProfits').innerText = `$${estNet.toLocaleString()}`;
+            document.getElementById('estNetProfits').className = estNet >= 0 ? "font-bold mt-1 text-accent" : "font-bold mt-1 text-danger";
+            const roi = estExp > 0 ? Math.round((estNet / estExp) * 100) : 0;
+            document.getElementById('viewRoiEst').innerText = `${roi > 0 ? '+' : ''}${roi}% ROI`;
+            document.getElementById('viewRoiEst').className = roi >= 0 ? "bg-slate-800 px-3 py-1 rounded border border-darkBorder text-xs font-bold text-accent" : "bg-slate-800 px-3 py-1 rounded border border-darkBorder text-xs font-bold text-danger";
+        }
+
+        // --- Forms HM ---
+        function openAddModal() { document.getElementById('playerForm').reset(); document.getElementById('formId').value = ""; document.getElementById('rawPaste').value = ""; tempTournaments = []; document.getElementById('playerModal').classList.remove('hidden'); }
+        function closeModalHM() { document.getElementById('playerModal').classList.add('hidden'); }
+        function editCurrentPlayer() {
+            const p = players.find(x => x.id === currentPlayerId);
+            if(p) {
+                document.getElementById('formId').value = p.id; document.getElementById('formName').value = p.name; document.getElementById('formVolume').value = p.volume; document.getElementById('formAbi').value = p.abi; document.getElementById('formWinnings').value = p.totalWinnings; document.getElementById('formBestCash').value = p.bestCash; document.getElementById('rawPaste').value = ""; document.getElementById('playerModal').classList.remove('hidden');
+            }
+        }
+        function handleFormSubmitHM(e) {
+            e.preventDefault();
+            const id = document.getElementById('formId').value;
+            const pData = {
+                name: document.getElementById('formName').value, volume: parseInt(document.getElementById('formVolume').value) || 0,
+                abi: parseInt(document.getElementById('formAbi').value) || 0, totalWinnings: parseInt(document.getElementById('formWinnings').value) || 0, bestCash: parseInt(document.getElementById('formBestCash').value) || 0,
+            };
+            if (id) {
+                const idx = players.findIndex(x => x.id === id);
+                if (idx > -1) { players[idx] = { ...players[idx], ...pData }; if(tempTournaments.length > 0) players[idx].tournaments = tempTournaments; }
+            } else {
+                players.unshift({ id: "p-" + Date.now(), ...pData, tournaments: tempTournaments, quickTags: [] });
+                currentPlayerId = players[0].id;
+            }
+            tempTournaments = []; saveToLocalStorageHM(); closeModalHM(); renderPlayerList(); if(currentPlayerId) selectPlayer(currentPlayerId);
+            renderInspector(); // Refresh Live table links if needed
+        }
+        function deleteCurrentPlayer() {
+            if(confirm("Supprimer définitivement ce profil ?")) {
+                players = players.filter(p => p.id !== currentPlayerId);
+                currentPlayerId = null; saveToLocalStorageHM(); document.getElementById('playerDashboard').classList.add('hidden'); document.getElementById('emptyState').classList.remove('hidden'); renderPlayerList(); if(window.innerWidth < 768) backToList();
+            }
+        }
+
+        // Import/Export HM
+        function exportDatabaseJSON() {
+            if (players.length === 0) return showToast("Base vide.");
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(players));
+            const dl = document.createElement('a'); dl.setAttribute("href", dataStr); dl.setAttribute("download", "hm_database.json"); dl.click();
+        }
+        function importDatabaseJSON(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (Array.isArray(imported)) { players = imported; saveToLocalStorageHM(); renderPlayerList(); document.getElementById('playerDashboard').classList.add('hidden'); document.getElementById('emptyState').classList.remove('hidden'); showToast("Base importée !"); }
+                } catch (err) { showToast("Fichier JSON invalide."); }
+            }; reader.readAsText(file); event.target.value = '';
+        }
+
+
+        // ==========================================
+        // JS APP 1 : LIVE TRACKER & LIAISON
+        // ==========================================
+        const profilsDeBase = {
+            "fish_cs": { nom: "Calling Station", short: "Fish CS", color: "#3b82f6", style: "Loose Passif", open: "Très large, limpe tout", agg: "Faible, raise que Nuts", faiblesses: "Ne folde jamais post-flop.", exploitation: "Value bet gras (overbets). Zéro Bluff.", tells: "Regarde téléphone. Pose jetons avec hésitation." },
+            "nit": { nom: "Le Nit (Serrure)", short: "Nit", color: "#95a5a6", style: "Tight Passif", open: "QQ+, AK", agg: "Uniquement Nuts", faiblesses: "Face up. Over-fold face à l'agression.", exploitation: "Vol de blindes. C-Bet 100%. Fold immédiat s'il relance.", tells: "Protège ses cartes. Soupire avant de miser." },
+            "tag": { nom: "Reg Standard (TAG)", short: "TAG", color: "#10b981", style: "Tight Agressif", open: "Charts GTO", agg: "Équilibrée", faiblesses: "Auto-pilote. Mauvaise gestion des overbets.", exploitation: "Jeu GTO. Attaquer ses ranges capées river.", tells: "Chip shuffling. Focus sur timing tells." },
+            "maniac": { nom: "Le Déglingo", short: "Maniac", color: "#e74c3c", style: "LAG Extrême", open: "Any two", agg: "Over-agressif", faiblesses: "Ranges vides. Tilt facile.", exploitation: "Trap/Slowplay obligatoire. Call-down light.", tells: "Jette ses jetons. Parle fort." },
+            "vieux_vieille": { nom: "Vieux de la Vieille", short: "Ancien", color: "#f39c12", style: "Instinctif", open: "Mains 'à potentiel'", agg: "Basée sur l'instinct", faiblesses: "Surestime petites paires ou A-high.", exploitation: "Jouer la mathématique pure. Value implacable.", tells: "Mimiques d'assurance. Parle de ses 'reads'." },
+            "sherif": { nom: "Joueur à Égo", short: "Shérif", color: "#8b5cf6", style: "Agressif Vindicatif", open: "S'élargit face aux rivaux", agg: "3-bet par égo", faiblesses: "Tilt de frustration. Prend le jeu personnellement.", exploitation: "Trap en value pure. Pas de guerre d'égo avec air.", tells: "Buste en avant. Phrases de défi." },
+            "first_timer": { nom: "First-Timer (Peur)", short: "Scared", color: "#1abc9c", style: "Survie pure", open: "Premiums absolues", agg: "Inexistante", faiblesses: "Tétanisé par l'ICM. Over-fold massif.", exploitation: "Agression constante. Voler ses blindes.", tells: "Tremblements. Apnée s'il bluffe." },
+            "reg_autopilote": { nom: "Reg Autopilote", short: "Robot", color: "#f1c40f", style: "Robotique", open: "Conforme", agg: "C-bet standard, give up vite", faiblesses: "Ne s'adapte pas aux situations irrationnelles.", exploitation: "Sizings déviants. Attaquer ses check-backs turn.", tells: "Casque audio. Distrait." }
+        };
+
+        let customProfils = {};
+        let sessionData = {};
+        let tableSize = 8;
+        const MIN_SEATS = 2, MAX_SEATS = 10;
+        let selectedSeatId = null;
+        let editingProfileKey = null;
+
+        function saveStateLive() {
+            localStorage.setItem('coachia_live_custom_profiles', JSON.stringify(customProfils));
+            localStorage.setItem('coachia_live_session', JSON.stringify({ data: sessionData, size: tableSize }));
+        }
+        function getAllProfils() { return { ...profilsDeBase, ...customProfils }; }
+
+        function renderTable() {
+            const tableArea = document.getElementById('table-area');
+            if(!tableArea) return;
+            tableArea.innerHTML = '<div class="poker-table"></div>';
+            document.getElementById('table-size-display').textContent = `${tableSize} Joueurs`;
+
+            const areaWidth = tableArea.clientWidth;
+            const areaHeight = tableArea.clientHeight;
+            const rx = Math.min(300, areaWidth / 2.5);
+            const ry = Math.min(180, areaHeight / 2.5);
+            const allP = getAllProfils();
+
+            for (let i = 1; i <= tableSize; i++) {
+                const angleDeg = 90 + ((i - 1) * (360 / tableSize));
+                const angleRad = angleDeg * (Math.PI / 180);
+                const x = rx * Math.cos(angleRad);
+                const y = ry * Math.sin(angleRad);
+
+                const seatData = sessionData[i] || {};
+                const p = allP[seatData.profile];
+
+                const seatEl = document.createElement('div');
+                seatEl.className = 'seat';
+                if (selectedSeatId === i) seatEl.classList.add('active');
+                seatEl.style.left = `calc(50% + ${x}px)`; seatEl.style.top = `calc(50% + ${y}px)`;
+                
+                let displayName = seatData.pseudo ? escapeHtml(seatData.pseudo) : (p ? escapeHtml(p.short) : "Vide");
+                let color = p ? p.color : "var(--border)";
+                
+                // Si lié à Hendon Mob mais pas de profil "Live" assigné
+                if(seatData.hmPlayerId && !seatData.profile) color = "#8b5cf6"; // Violet pour HM
+                
+                seatEl.style.borderColor = color;
+                seatEl.innerHTML = `
+                    <div class="seat-number" style="color:${color}">S${i}</div>
+                    <div class="seat-name" style="color:${(p || seatData.hmPlayerId) ? '#fff' : 'var(--text-muted)'}">${displayName}</div>
+                `;
+                seatEl.onclick = () => selectSeat(i);
+                tableArea.appendChild(seatEl);
+            }
+        }
+
+        function changeTableSize(delta) {
+            let newSize = tableSize + delta;
+            if (newSize >= MIN_SEATS && newSize <= MAX_SEATS) {
+                tableSize = newSize; if (selectedSeatId > tableSize) selectedSeatId = null;
+                saveStateLive(); renderTable(); renderInspector();
+            }
+        }
+        function selectSeat(id) {
+            selectedSeatId = id;
+            if (!sessionData[id]) sessionData[id] = { profile: null, pseudo: '', note: '', exploitationNote: '', hmPlayerId: null };
+            renderTable(); renderInspector();
+        }
+
+        // --- L'INSPECTEUR AVEC LA FUSION HENDON MOB ---
+        function renderInspector() {
+            const container = document.getElementById('inspector-content');
+            if (!selectedSeatId) {
+                container.innerHTML = `<div class="empty-state"><h2>Aucun siège sélectionné</h2><p>Cliquez sur un siège pour analyser l'adversaire.</p></div>`; return;
+            }
+
+            const seatData = sessionData[selectedSeatId];
+            const activeProfile = seatData.profile;
+            const allP = getAllProfils();
+
+            let pseudoHtml = `
+                <div class="pseudo-input-group" style="padding-bottom: 10px;">
+                    <input type="text" value="${escapeHtml(seatData.pseudo || '')}" placeholder="Pseudo (Optionnel)" onkeyup="updateSeatData('pseudo', this.value)">
+                </div>`;
+
+            // --- THE FUSION: Hendon Mob Selector (Placé en haut comme sur la maquette) ---
+            let hmOptions = `<option value="">-- Non lié --</option>`;
+            players.forEach(p => {
+                let sel = (seatData.hmPlayerId === p.id) ? 'selected' : '';
+                hmOptions += `<option value="${p.id}" ${sel}>${escapeHtml(p.name)}</option>`;
+            });
+
+            let hmStatsHtml = '';
+            if (seatData.hmPlayerId) {
+                const lp = players.find(p => p.id === seatData.hmPlayerId);
+                if (lp) {
+                    const { score, rank } = calculateProfileData(lp);
+                    hmStatsHtml = `
+                        <div style="margin-top:10px; padding:10px; background:rgba(16, 185, 129, 0.05); border:1px solid rgba(16, 185, 129, 0.2); border-radius:8px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
+                                <strong style="color:var(--text-main); font-size:0.85rem;"><i class="fa-solid fa-address-book text-accent mr-1"></i> ${escapeHtml(lp.name)}</strong>
+                                <span style="color:var(--accent); font-size:10px; font-weight:bold;">${score}/100</span>
+                            </div>
+                            <div style="font-size:0.75rem; color:var(--text-muted); display:flex; justify-content:space-between; margin-bottom:10px;">
+                                <span>ABI: €${lp.abi||0} <br> Volume: ${lp.volume||0}</span>
+                                <span style="text-align:right;">Gains: $${(lp.totalWinnings||0).toLocaleString()} <br> Rank: ${rank}</span>
+                            </div>
+                            <button onclick="openHmProfile('${lp.id}')" style="width:100%; padding:6px; background:rgba(0,0,0,0.3); border:1px solid var(--border); color:var(--text-main); border-radius:4px; font-size:0.75rem; cursor:pointer; transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">Ouvrir le profil complet</button>
+                        </div>
+                    `;
+                }
+            }
+
+            let hmLinkBlock = `
+                <div class="note-section" style="padding: 0 20px;">
+                    <label style="color: var(--accent); font-size: 0.75rem; display:flex; align-items:center; gap:5px;"><i class="fa-solid fa-link"></i> Lier au Carnet Hendon Mob</label>
+                    <select onchange="linkHmPlayer(this.value)" style="width: 100%; padding: 8px; background: rgba(0,0,0,0.3); border: 1px solid var(--border); color: white; border-radius: 5px; outline:none; font-size: 0.85rem;">
+                        ${hmOptions}
+                    </select>
+                    ${hmStatsHtml}
+                </div>
+            `;
+
+            let buttonsHtml = '';
+            for (const [key, p] of Object.entries(allP)) {
+                const isSel = activeProfile === key ? 'selected' : '';
+                const styleOpt = isSel ? `border-color: ${p.color}; color: ${p.color};` : '';
+                buttonsHtml += `<button class="lt-btn-profile ${isSel}" style="${styleOpt}" onclick="assignProfile('${key}')"><span class="badge" style="background-color: ${p.color}"></span> ${escapeHtml(p.short)}</button>`;
+            }
+            buttonsHtml += `<button class="lt-btn-profile" style="border: 1px dashed var(--primary); color: var(--primary); justify-content:center; grid-column: 1 / -1;" onclick="openProfileModal(null)">+ Créer un nouveau profil</button>`;
+
+            let detailsHtml = '';
+            if (activeProfile && allP[activeProfile]) {
+                const p = allP[activeProfile];
+                detailsHtml = `
+                    <div class="lt-card">
+                        <div class="lt-card-header"><h3 style="color:${p.color}; margin:0; font-size:0.95rem;">📊 Tendance : ${escapeHtml(p.style)}</h3><button class="px-2 py-1 border border-slate-600 hover:bg-slate-700 transition rounded text-[10px] text-white" onclick="openProfileModal('${activeProfile}')">✏️ Éditer</button></div>
+                        <div class="stat-row"><span>Range d'Open:</span> <span style="text-align:right;">${escapeHtml(p.open)}</span></div>
+                        <div class="stat-row"><span>Agression:</span> <span style="text-align:right;">${escapeHtml(p.agg)}</span></div>
+                    </div>
+                    
+                    <div class="note-section">
+                        <label>📝 Notes (Reads, Sizings, Timing...)</label>
+                        <textarea onkeyup="updateSeatData('note', this.value)" placeholder="Ex: Paye 3-barrel avec bottom pair...">${escapeHtml(seatData.note || '')}</textarea>
+                    </div>
+                    <div class="note-section">
+                        <label style="color: #e74c3c;">🎯 Ajustement d'Exploitation (Live)</label>
+                        <textarea onkeyup="updateSeatData('exploitationNote', this.value)" placeholder="Ex: Overbet value river, ne jamais bluffer...">${escapeHtml(seatData.exploitationNote || '')}</textarea>
+                    </div>
+
+                    <div class="lt-card">
+                        <h3 style="color:${p.color}; font-size:0.95rem; margin-bottom:8px; margin-top:0;">⚙️ Plan Standard & Tells</h3>
+                        <p class="explo-text"><strong>Faiblesses:</strong> ${escapeHtml(p.faiblesses)}<br><br><strong>Exploitation de base:</strong> ${escapeHtml(p.exploitation)}</p>
+                        <div class="tells-box">${escapeHtml(p.tells || '-')}</div>
+                    </div>`;
+            } else {
+                 detailsHtml = `
+                    <div class="note-section" style="margin-top:10px;">
+                        <label>📝 Notes Générales</label>
+                        <textarea onkeyup="updateSeatData('note', this.value)" placeholder="Prenez des notes sans assigner de profil...">${escapeHtml(seatData.note || '')}</textarea>
+                    </div>`;
+            }
+
+            container.innerHTML = `
+                <div class="inspector-header">
+                    <h2>Siège ${selectedSeatId}</h2>
+                    <div style="display:flex; gap:10px;">
+                        <button class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-accent border border-darkBorder rounded text-xs transition font-bold" onclick="copyMarkdown()"><i class="fa-solid fa-copy"></i> Copier IA</button>
+                        <button class="px-2 py-1 bg-danger/10 hover:bg-danger/20 text-danger border border-danger/30 rounded text-xs transition font-bold" onclick="clearSeat()"><i class="fa-solid fa-trash"></i> Vider</button>
+                    </div>
+                </div>
+                ${pseudoHtml}
+                ${hmLinkBlock}
+                <div class="profile-selector">${buttonsHtml}</div>
+                <div class="seat-data">
+                    ${detailsHtml}
+                </div>
+            `;
+        }
+
+        // --- Fusion Actions ---
+        function linkHmPlayer(playerId) {
+            if (selectedSeatId) {
+                sessionData[selectedSeatId].hmPlayerId = playerId;
+                // Auto fill pseudo
+                if (playerId && (!sessionData[selectedSeatId].pseudo || sessionData[selectedSeatId].pseudo.trim() === '')) {
+                    const lp = players.find(p => p.id === playerId);
+                    if (lp) sessionData[selectedSeatId].pseudo = lp.name;
+                }
+                saveStateLive(); renderTable(); renderInspector();
+            }
+        }
+
+        function openHmProfile(playerId) {
+            switchTab('tab-carnet');
+            document.getElementById('searchInput').value = '';
+            selectPlayer(playerId);
+        }
+
+        function assignProfile(key) { if(selectedSeatId) { sessionData[selectedSeatId].profile = key; saveStateLive(); renderTable(); renderInspector(); } }
+        function updateSeatData(field, val) { if(selectedSeatId) { sessionData[selectedSeatId][field] = val; saveStateLive(); if(field==='pseudo') renderTable(); } }
+        function clearSeat() { if(selectedSeatId) { sessionData[selectedSeatId] = { profile: null, pseudo: '', note: '', exploitationNote: '', hmPlayerId: null }; saveStateLive(); renderTable(); renderInspector(); } }
+        function resetTable() { if(confirm("Vider entièrement la table Live ?")) { sessionData = {}; selectedSeatId = null; saveStateLive(); renderTable(); renderInspector(); } }
+
+        // Live Modals
+        function openProfileModal(key = null) {
+            editingProfileKey = key;
+            const allP = getAllProfils();
+            if (key && allP[key]) {
+                const p = allP[key];
+                document.getElementById('modal-title').textContent = `Éditer Profil : ${p.nom}`;
+                document.getElementById('cp-nom').value = p.nom || ''; document.getElementById('cp-short').value = p.short || '';
+                document.getElementById('cp-color').value = p.color || '#ffffff'; document.getElementById('cp-style').value = p.style || '';
+                document.getElementById('cp-open').value = p.open || ''; document.getElementById('cp-agg').value = p.agg || '';
+                document.getElementById('cp-faiblesses').value = p.faiblesses || ''; document.getElementById('cp-exploitation').value = p.exploitation || '';
+                document.getElementById('cp-tells').value = p.tells || '';
+                document.getElementById('btn-delete-profile').style.display = 'block';
+                if(profilsDeBase[key] && customProfils[key]) document.getElementById('btn-delete-profile').innerHTML = "Rétablir Défaut";
+                else if(profilsDeBase[key]) document.getElementById('btn-delete-profile').style.display = 'none';
+                else document.getElementById('btn-delete-profile').innerHTML = "Supprimer";
+            } else {
+                document.getElementById('modal-title').textContent = "Nouveau Profil Live";
+                document.querySelectorAll('#custom-profile-modal input[type="text"], #custom-profile-modal textarea').forEach(el => el.value = '');
+                document.getElementById('cp-color').value = '#10b981';
+                document.getElementById('cp-tells').value = '';
+                document.getElementById('btn-delete-profile').style.display = 'none';
+            }
+            document.getElementById('custom-profile-modal').style.display = 'flex';
+        }
+        function closeProfileModal() { document.getElementById('custom-profile-modal').style.display = 'none'; }
+        
+        function saveProfileDefinition() {
+            const newKey = editingProfileKey ? editingProfileKey : 'custom_' + Date.now();
+            customProfils[newKey] = {
+                nom: document.getElementById('cp-nom').value || 'Nouveau', short: document.getElementById('cp-short').value || 'Custom',
+                color: document.getElementById('cp-color').value || '#ffffff', style: document.getElementById('cp-style').value || '-',
+                open: document.getElementById('cp-open').value || '-', agg: document.getElementById('cp-agg').value || '-',
+                faiblesses: document.getElementById('cp-faiblesses').value || '-', exploitation: document.getElementById('cp-exploitation').value || '-',
+                tells: document.getElementById('cp-tells').value || '-'
+            };
+            saveStateLive();
+            if (selectedSeatId && !editingProfileKey) { sessionData[selectedSeatId].profile = newKey; saveStateLive(); }
+            closeProfileModal(); renderTable(); renderInspector();
+        }
+        
+        function deleteOrResetProfile() {
+            if (!editingProfileKey) return;
+            if (profilsDeBase[editingProfileKey]) { if(confirm("Rétablir les valeurs par défaut ?")) delete customProfils[editingProfileKey]; } 
+            else {
+                if(confirm("Supprimer ce profil ?")) {
+                    delete customProfils[editingProfileKey];
+                    for (let i in sessionData) { if (sessionData[i].profile === editingProfileKey) sessionData[i].profile = null; }
+                }
+            }
+            saveStateLive(); closeProfileModal(); renderTable(); renderInspector();
+        }
+
+        // Import/Export Live
+        function exportJSONLive() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({sessionData, customProfils, tableSize}));
+            const dl = document.createElement('a'); dl.setAttribute("href", dataStr); dl.setAttribute("download", "table_live.json"); dl.click();
+        }
+        function importJSONLive(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    sessionData = data.sessionData || {}; customProfils = data.customProfils || {}; tableSize = data.tableSize || 8;
+                    selectedSeatId = null; saveStateLive(); renderTable(); renderInspector(); showToast("Table importée !");
+                } catch (err) { showToast("Erreur Fichier Live."); }
+            }; reader.readAsText(file); event.target.value = '';
+        }
+
+        // Fonction Copier pour l'IA
+        function copyMarkdown() {
+            if (!selectedSeatId || !sessionData[selectedSeatId]) return;
+            const seat = sessionData[selectedSeatId];
+            const p = getAllProfils()[seat.profile];
+            
+            if (!p) { showToast("Assignez un profil d'abord."); return; }
+
+            let md = `**Adversaire :** ${seat.pseudo || 'Anonyme'} (Siège ${selectedSeatId})\n`;
+            md += `**Profil :** ${p.nom}\n`;
+            md += `**Tendance :** ${p.style}\n`;
+            md += `**Faiblesses :** ${p.faiblesses}\n`;
+            md += `**Plan Standard :** ${p.exploitation}\n\n`;
+            md += `**Mes Notes Live :** ${seat.note || 'Aucune'}\n`;
+            md += `**Mon Ajustement d'Exploitation Live :** ${seat.exploitationNote || 'Aucun'}\n`;
+
+            const textarea = document.createElement('textarea');
+            textarea.value = md;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast("Analyse IA copiée !");
+        }
+
+        // --- INIT TOUT ---
+        window.onload = function() {
+            // Load HM Data
+            try { const storedHM = localStorage.getItem('mtt_profiler_offline'); if (storedHM) players = JSON.parse(storedHM); } catch(e){}
+            renderPlayerList();
+            
+            // Load Live Data
+            try {
+                const savedCustom = localStorage.getItem('coachia_live_custom_profiles'); if (savedCustom) customProfils = JSON.parse(savedCustom);
+                const savedSession = localStorage.getItem('coachia_live_session');
+                if (savedSession) { const p = JSON.parse(savedSession); sessionData = p.data || {}; tableSize = p.size || 8; }
+            } catch(e){}
+            
+            renderTable();
+            window.addEventListener('resize', renderTable);
+            
+            // Set default Tab
+            switchTab('tab-live');
+        }
+    </script>
+</body>
+</html>
